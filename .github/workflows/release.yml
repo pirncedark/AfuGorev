@@ -38,7 +38,7 @@ jobs:
       - name: Install
         run: |
           $setup = (Get-ChildItem target/release/bundle/nsis/AfuGorev_*_x64-setup.exe)[0].FullName
-          $dir = Join-Path $env:ProgramFiles "AfuGorev"
+          $dir = Join-Path $env:RUNNER_TEMP "afugorev-smoke"
           $p = Start-Process $setup -ArgumentList "/S", "/D=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
           $p = Start-Process "$dir\afugorev.exe" -ArgumentList "--afugorev-updater-check" -Wait -PassThru
