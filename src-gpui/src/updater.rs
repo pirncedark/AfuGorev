@@ -2150,8 +2150,8 @@ mod tests {
         let foreign = [
             format!("https://downloads.example.net/v{version}/{file}"),
             format!("https://github.com.example.net/v{version}/{file}"),
-            // The mirror, but not this release's entry there.
-            format!("{OFFICIAL_DOWNLOADS}/v1.2.2/{file}"),
+            // GitHub, but another project's releases.
+            format!("https://github.com/example/AfuGorev/releases/download/v{version}/{file}"),
         ];
         for original in foreign.map(|url| Url::parse(&url).unwrap()) {
             assert!(
@@ -2170,6 +2170,20 @@ mod tests {
                 .unwrap();
             assert_eq!(proxied.host_str(), Some("example.org"));
         }
+        // The mirror is this repository, so another release's entry is still on
+        // GitHub; the mirror serves only this release's own.
+        let other = Url::parse(&format!("{OFFICIAL_DOWNLOADS}/v1.2.2/{file}")).unwrap();
+        assert_eq!(
+            ReleaseSource::GitHub
+                .artifact_for(&other, version, arch)
+                .unwrap(),
+            other
+        );
+        assert!(
+            ReleaseSource::Official
+                .artifact_for(&other, version, arch)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2215,7 +2229,7 @@ mod tests {
     fn signatures_cover_the_data_and_the_version() {
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "1.2.3").is_ok());
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "v1.2.3").is_ok());
-        assert!(verify_signed(b"afugorev signed datA", DATA_SIG, TEST_KEY, "1.2.3").is_err());
+        assert!(verify_signed(b"argus signed datA", DATA_SIG, TEST_KEY, "1.2.3").is_err());
         // Another version's signature cannot vouch for this one.
         assert!(verify_signed(DATA, DATA_SIG, TEST_KEY, "1.2.4").is_err());
         assert!(verify_signed(DATA, DATA_SIG_UNVERSIONED, TEST_KEY, "1.2.3").is_err());

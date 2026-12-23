@@ -574,7 +574,7 @@ mod tests {
         let block = |text: &str| -> Vec<u16> { text.encode_utf16().collect() };
         // As `environment_block` gives it: no terminator after the last entry.
         let identity = block(
-            "=C:=C:\\Work\0ALLUSERSPROFILE=C:\\ProgramData\0afugorev_open_args=stale\0\
+            "=C:=C:\\Work\0afugorev_open_args=stale\0ALLUSERSPROFILE=C:\\ProgramData\0\
              Path=C:\\Windows\0windir=C:\\Windows",
         );
         let line =
@@ -584,8 +584,9 @@ mod tests {
             .unwrap();
         assert_eq!(
             String::from_utf16(&line.environment(&identity).unwrap()).unwrap(),
-            "=C:=C:\\Work\0ALLUSERSPROFILE=C:\\ProgramData\0AFUGOREV_OPEN_ARGS=\"a b\" !c!\0\
-             AFUGOREV_OPEN_TARGET=https://example.com/?q=%x%\0Path=C:\\Windows\0\
+            "=C:=C:\\Work\0AFUGOREV_OPEN_ARGS=\"a b\" !c!\0\
+             AFUGOREV_OPEN_TARGET=https://example.com/?q=%x%\0\
+             ALLUSERSPROFILE=C:\\ProgramData\0Path=C:\\Windows\0\
              windir=C:\\Windows\0\0"
         );
         // A program starts with the identity's environment as it is.
@@ -609,7 +610,7 @@ mod tests {
         ];
         assert_eq!(
             String::from_utf16(&with_variables(&identity, &variables)).unwrap(),
-            "ALLUSERSPROFILE=C:\\ProgramData\0AFUGOREV_OPEN_TARGET=x\0A\u{fb00}=1\0\
+            "AFUGOREV_OPEN_TARGET=x\0ALLUSERSPROFILE=C:\\ProgramData\0A\u{fb00}=1\0\
              caf\u{e9}=new\0XFF=2\0X\u{fb00}=3\0\0"
         );
     }
