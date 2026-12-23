@@ -1,0 +1,85 @@
+# Builds the installer, tries it for real on the runner (install, privileged
+# service, Task Manager replacement, uninstall) and, for a v* tag, publishes it.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install NSIS
+        run: ./scripts/install-nsis.ps1
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --no-self-update
+          rustup default stable-x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+      - name: Build the app and the installer
+        run: node scripts/build.mjs --installer --arch x64
+      - name: Install
+        run: |
+          $setup = (Get-ChildItem target/release/bundle/nsis/AfuGorev_*_x64-setup.exe)[0].FullName
+          $dir = Join-Path $env:ProgramFiles "AfuGorev"
+          $p = Start-Process $setup -ArgumentList "/S", "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "installer exit code $($p.ExitCode)" }
+          $p = Start-Process "$dir\afugorev.exe" -ArgumentList "--afugorev-updater-check" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installed app does not see itself as installed ($($p.ExitCode))" }
+      - name: Privileged service and Task Manager replacement
+        run: |
+          node scripts/privileged-smoke.mjs "$env:ProgramFiles\AfuGorev\afugorev.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Uninstall
+        run: |
+          node scripts/uninstall-smoke.mjs "$env:ProgramFiles\AfuGorev"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke report
+        if: always()
+        run: Get-Content target/nightly/privileged/report.json -ErrorAction Ignore
+      - name: Sign and stage
+        env:
+          AFUGOREV_SIGNING_PRIVATE_KEY: ${{ secrets.AFUGOREV_SIGNING_PRIVATE_KEY }}
+          AFUGOREV_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.AFUGOREV_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory staged -Force | Out-Null
+          $setup = (Get-ChildItem target/release/bundle/nsis/AfuGorev_*_x64-setup.exe)[0]
+          Copy-Item $setup.FullName "staged/AfuGorev_${version}_x64-setup.exe"
+          Copy-Item target/release/afugorev.exe "staged/AfuGorev_${version}_x64.exe"
+          cargo run --locked --quiet -p afugorev-update-signer -- $version "staged/AfuGorev_${version}_x64-setup.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/manifest.mjs $version "staged/AfuGorev_${version}_x64-setup.exe" staged
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item staged/*.sig
+          $sums = Get-ChildItem staged/*.exe | ForEach-Object { "$((Get-FileHash $_.FullName).Hash.ToLower())  $($_.Name)" }
+          [IO.File]::WriteAllText("$PWD/staged/SHA256SUMS.txt", ($sums -join "`n") + "`n")
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AfuGorev-x64
+          path: staged/*
+          retention-days: 14
+      - name: Publish
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem staged).FullName --verify-tag --title "AfuGörev $env:GITHUB_REF_NAME" --notes-file .github/release-notes.md

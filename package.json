@@ -1,0 +1,11 @@
+{
+  "name": "afugorev",
+  "private": true,
+  "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "bundle": "node scripts/build.mjs --installer"
+  }
+}

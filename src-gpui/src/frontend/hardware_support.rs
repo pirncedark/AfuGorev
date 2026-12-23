@@ -1,0 +1,398 @@
+//! Hardware that AfuGorev does not decode yet: what the pages say of it in
+//! place, and the way to its support report (`dialogs::support_report`).
+use super::*;
+use afugorev_core::hardware::disk_details::DiskDetails;
+use afugorev_core::hardware::{
+    SmuSampleState, SupportGap, UnsupportedCpu, UnsupportedSmuTable, disk_gap, support_gaps,
+};
+use afugorev_view_logic::hardware_report::{self, Report};
+use layout::anchor_probe;
+use pages::section_rail::SectionCard;
+use widgets::Tone;
+
+/// What is missing for `gap`, in the interface's language.
+pub(in crate::frontend) fn gap_text(gap: &SupportGap) -> String {
+    match gap {
+        SupportGap::Processor { reason, .. } => label(match reason {
+            UnsupportedCpu::Vendor => "settings.hardwareSupport.vendor",
+            UnsupportedCpu::Family => "settings.hardwareSupport.family",
+            UnsupportedCpu::Sockets => "settings.hardwareSupport.sockets",
+        }),
+        SupportGap::SmuTable {
+            reason, version, ..
+        } => {
+            let version = format!("0x{version:08X}");
+            match reason {
+                UnsupportedSmuTable::Version => {
+                    tr!("settings.hardwareSupport.table", version = version)
+                }
+                UnsupportedSmuTable::Processor => {
+                    tr!("settings.hardwareSupport.tableModel", version = version)
+                }
+            }
+        }
+        SupportGap::BoardChip { id, .. } => {
+            tr!(
+                "settings.hardwareSupport.boardChip",
+                id = format!("0x{id:04X}")
+            )
+        }
+        SupportGap::Memory { kind, .. } => {
+            tr!("settings.hardwareSupport.memory", kind = kind)
+        }
+        SupportGap::Disk { model, .. } => {
+            tr!("settings.hardwareSupport.disk", model = model)
+        }
+        SupportGap::UsbBridge { id, .. } => {
+            tr!("settings.hardwareSupport.usbBridge", id = id)
+        }
+    }
+}
+
+/// The part of the computer that a page's hint and its report are about: one
+/// issue collects the data of one kind of hardware.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::frontend) enum SupportScope {
+    All,
+    /// With the motherboard, whose readings the processor's page shows.
+    Processor,
+    Memory,
+    /// By the disk's number.
+    Disk(u32),
+}
+
+impl SupportScope {
+    /// As the report's dialog keeps it.
+    pub(in crate::frontend) fn args(self) -> Value {
+        match self {
+            Self::All => json!({}),
+            Self::Processor => json!({"scope": "processor"}),
+            Self::Memory => json!({"scope": "memory"}),
+            Self::Disk(index) => json!({"scope": "disk", "disk": index}),
+        }
+    }
+
+    pub(in crate::frontend) fn of(args: &Value) -> Self {
+        match args["scope"].as_str() {
+            Some("processor") => Self::Processor,
+            Some("memory") => Self::Memory,
+            Some("disk") => args["disk"]
+                .as_u64()
+                .and_then(|index| u32::try_from(index).ok())
+                .map_or(Self::All, Self::Disk),
+            _ => Self::All,
+        }
+    }
+
+    /// Whether samples of the processor's power table belong in the report.
+    const fn samples(self) -> bool {
+        matches!(self, Self::All | Self::Processor)
+    }
+
+    /// Whether a gap that the snapshot tells belongs here.
+    fn holds(self, gap: &SupportGap) -> bool {
+        match self {
+            Self::All => true,
+            Self::Processor => matches!(
+                gap,
+                SupportGap::Processor { .. }
+                    | SupportGap::SmuTable { .. }
+                    | SupportGap::BoardChip { .. }
+            ),
+            Self::Memory => matches!(gap, SupportGap::Memory { .. }),
+            Self::Disk(_) => false,
+        }
+    }
+}
+
+/// What to do before a report is worth sending: the hardware may be decoded
+/// by what is not installed yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::frontend) enum UpdateFirst {
+    AfuGorev,
+    Service,
+}
+
+impl UpdateFirst {
+    pub(in crate::frontend) const fn text(self) -> &'static str {
+        match self {
+            Self::AfuGorev => "settings.hardwareSupport.updateAfuGorev",
+            Self::Service => "settings.hardwareSupport.updateService",
+        }
+    }
+}
+
+/// `service` is the version a running service tells, None while unknown.
+fn update_first(
+    app: &str,
+    service: Option<&str>,
+    newer: bool,
+    sampled: Option<SmuSampleState>,
+) -> Option<UpdateFirst> {
+    if newer {
+        Some(UpdateFirst::AfuGorev)
+    } else if service.is_some_and(|version| version != app)
+        || sampled == Some(SmuSampleState::ServiceOutdated)
+    {
+        Some(UpdateFirst::Service)
+    } else {
+        None
+    }
+}
+
+impl Desktop {
+    pub(in crate::frontend) fn support_gaps(&self, scope: SupportScope) -> Vec<SupportGap> {
+        let mut gaps: Vec<_> = self
+            .snapshot
+            .as_deref()
+            .map(|snapshot| support_gaps(&snapshot.hardware))
+            .unwrap_or_default();
+        gaps.retain(|gap| scope.holds(gap));
+        for gap in self
+            .unsupported_disks(scope)
+            .into_iter()
+            .filter_map(disk_gap)
+        {
+            // Two disks of one model are one gap.
+            if !gaps.contains(&gap) {
+                gaps.push(gap);
+            }
+        }
+        gaps
+    }
+
+    /// The present disks that a gap is known of, by their number: those whose
+    /// details page has been opened. Nothing else reads them.
+    fn unsupported_disks(&self, scope: SupportScope) -> Vec<&DiskDetails> {
+        let Some(snapshot) = self.snapshot.as_deref() else {
+            return Vec::new();
+        };
+        let mut disks: Vec<_> = snapshot
+            .hardware
+            .disks
+            .iter()
+            .map(|disk| disk.info.index)
+            .filter(|index| match scope {
+                SupportScope::All => true,
+                SupportScope::Disk(shown) => shown == *index,
+                SupportScope::Processor | SupportScope::Memory => false,
+            })
+            .filter_map(|index| self.held.disk_details.get(&u64::from(index)))
+            .filter(|details| details.unsupported().is_some())
+            .collect();
+        disks.sort_by_key(|details| details.index);
+        disks
+    }
+
+    fn service_version(&self) -> Option<&str> {
+        self.held
+            .privilege
+            .get()
+            .filter(|service| service.state == afugorev_service::ServiceState::Running)
+            .and_then(|service| service.version.as_deref())
+    }
+
+    pub(in crate::frontend) fn support_update_first(&self) -> Option<UpdateFirst> {
+        use crate::update_state::UpdatePhase;
+        let newer = self.held.updates.get().is_some_and(|status| {
+            matches!(
+                status.state,
+                UpdatePhase::Available
+                    | UpdatePhase::Downloading
+                    | UpdatePhase::Ready
+                    | UpdatePhase::Installing
+            )
+        });
+        update_first(
+            &self.held.info.version,
+            self.service_version(),
+            newer,
+            self.held.smu_samples.last(),
+        )
+    }
+
+    /// The report as it stands, None without a sample of the hardware.
+    pub(in crate::frontend) fn support_report(&self, scope: SupportScope) -> Option<String> {
+        let info = &self.held.info;
+        let afugorev = if info.build.trim().is_empty() {
+            &info.version
+        } else {
+            &info.build
+        };
+        let none = hardware_report::Samples::default();
+        Some(
+            Report {
+                afugorev,
+                service: self.service_version(),
+                windows: info.windows.as_deref(),
+                board: &info.board,
+                hardware: &self.snapshot.as_deref()?.hardware,
+                gaps: &self.support_gaps(scope),
+                disks: &self.unsupported_disks(scope),
+                samples: if scope.samples() {
+                    &self.held.smu_samples
+                } else {
+                    &none
+                },
+            }
+            .markdown(),
+        )
+    }
+
+    /// What the project's form starts with.
+    pub(in crate::frontend) fn support_issue(
+        &self,
+        scope: SupportScope,
+    ) -> Option<(String, String)> {
+        hardware_report::issue(
+            &self.snapshot.as_deref()?.hardware,
+            &self.support_gaps(scope),
+        )
+    }
+
+    /// The lines on a page that say which readings are missing and why, with
+    /// the way to the report under them. None where nothing is missing.
+    pub(in crate::frontend) fn support_hint(
+        &self,
+        scope: SupportScope,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let gaps = self.support_gaps(scope);
+        if gaps.is_empty() {
+            return None;
+        }
+        let link = self
+            .btn_small(
+                "support-report",
+                label("settings.hardwareSupport.submit"),
+                Some("DocumentIcon"),
+                Tone::Ghost,
+            )
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.open_support_report(scope, window, cx);
+            }));
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .text_size(theme::font(12.))
+                .text_color(self.nav.palette.muted)
+                .children(gaps.iter().map(|gap| div().child(gap_text(gap))))
+                .child(
+                    // Pulled left by its padding, so that its icon starts
+                    // where the text above it does.
+                    div().flex().ml(px(-8.)).child(
+                        div()
+                            .relative()
+                            .child(link)
+                            .child(anchor_probe("support-report", self.nav.anchors.clone())),
+                    ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// The About page's row: what is not supported yet, and the report.
+    pub(in crate::frontend) fn support_card(&self, cx: &mut Context<Self>) -> SectionCard {
+        let gaps = self.support_gaps(SupportScope::All);
+        let connected = self.held.settings.kernel_sensors
+            && self
+                .snapshot
+                .as_deref()
+                .and_then(|snapshot| snapshot.hardware.cpu_sensors.as_ref())
+                .is_some_and(|sensors| sensors.state == afugorev_core::hardware::SensorState::Ready);
+        let desc = if !gaps.is_empty() {
+            let codes: Vec<_> = gaps.iter().map(SupportGap::code).collect();
+            vec![tr!(
+                "settings.hardwareSupport.found",
+                items = codes.join(" / ")
+            )]
+        } else {
+            vec![
+                label(if connected {
+                    "settings.hardwareSupport.none"
+                } else {
+                    "settings.hardwareSupport.idle"
+                }),
+                label("settings.hardwareSupport.disks"),
+            ]
+        };
+        let title = label("settings.hardwareSupport.title");
+        let view = (!gaps.is_empty()).then(|| {
+            div()
+                .relative()
+                .child(
+                    self.btn(
+                        "support-view",
+                        label("settings.hardwareSupport.view"),
+                        None,
+                        Tone::Plain,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_support_report(SupportScope::All, window, cx);
+                    })),
+                )
+                .child(anchor_probe("support-view", self.nav.anchors.clone()))
+                .into_any_element()
+        });
+        let element = self.setting(
+            "hardwareSupport",
+            self.glyph("ChipIcon"),
+            title.clone(),
+            Some(
+                div()
+                    .children(desc.iter().map(|line| div().child(line.clone())))
+                    .into_any_element(),
+            ),
+            None,
+            view.into_iter().collect(),
+        );
+        SectionCard::new(element, [title, desc.join(" ")])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SupportScope, UpdateFirst, update_first};
+    use afugorev_core::hardware::SmuSampleState;
+    use serde_json::json;
+
+    #[test]
+    fn a_dialog_keeps_what_its_report_is_about() {
+        for scope in [
+            SupportScope::All,
+            SupportScope::Processor,
+            SupportScope::Memory,
+            SupportScope::Disk(3),
+        ] {
+            assert_eq!(SupportScope::of(&scope.args()), scope);
+        }
+        assert_eq!(
+            SupportScope::of(&json!({"scope": "disk"})),
+            SupportScope::All
+        );
+    }
+
+    #[test]
+    fn a_report_waits_for_updates_that_may_bring_support() {
+        let check = |service, newer, sampled| update_first("1.0.0", service, newer, sampled);
+        assert_eq!(check(Some("1.0.0"), false, None), None);
+        // Not told yet: no reason to hold a report back.
+        assert_eq!(check(None, false, None), None);
+        assert_eq!(check(Some("1.0.0"), true, None), Some(UpdateFirst::AfuGorev));
+        assert_eq!(check(Some("0.9.0"), true, None), Some(UpdateFirst::AfuGorev));
+        assert_eq!(
+            check(Some("0.9.0"), false, None),
+            Some(UpdateFirst::Service)
+        );
+        assert_eq!(
+            check(None, false, Some(SmuSampleState::ServiceOutdated)),
+            Some(UpdateFirst::Service)
+        );
+        assert_eq!(
+            check(Some("1.0.0"), false, Some(SmuSampleState::Sampled)),
+            None
+        );
+    }
+}
