@@ -205,8 +205,9 @@ pub fn parse(bytes: &[u8]) -> Result<ImportedConfig, TransferError> {
     }
     // Text that does not parse is damaged only if it names itself an AfuGorev
     // configuration; anything else is some other file picked by mistake.
+    const KEY: &[u8] = b"\"afugorevConfig\"";
     let value: Value = serde_json::from_slice(bytes).map_err(|_| {
-        if bytes.windows(13).any(|w| w == b"\"afugorevConfig\"") {
+        if bytes.windows(KEY.len()).any(|w| w == KEY) {
             TransferError::Corrupt
         } else {
             TransferError::NotAfuGorevConfig
