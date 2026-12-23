@@ -586,16 +586,9 @@
     "quit": "AfuGörev'den çık",
     "support": "Proje ve destek",
     "links": {
-      "website": {
-        "title": "AfuGörev web sitesi",
-        "download": "İndir",
-        "guide": "Kullanım kılavuzu",
-        "changelog": "Değişiklik günlüğü"
-      },
       "repository": {
         "title": "GitHub deposu",
         "issues": "Sorunlar",
-        "discussions": "Tartışmalar",
         "releases": "Sürümler"
       }
     },
@@ -603,21 +596,6 @@
       "title": "Karşılama rehberi",
       "desc": "Temel ayarları ve ipuçlarını yeniden gözden geçirin.",
       "open": "Rehberi aç"
-    },
-    "community": {
-      "title": "Geri bildirim ve topluluk",
-      "groupTitle": "QQ grubu (Çince)",
-      "desc": "Sorun bildirmek, özellik önermek veya diğer kullanıcılarla deneyim paylaşmak için {group} QQ grubuna katılın (Çince).",
-      "join": "QQ grubuna katıl",
-      "copy": "Grup numarasını kopyala",
-      "number": "Grup numarası"
-    },
-    "channel": {
-      "title": "Telegram kanalı",
-      "desc": "Sürüm güncellemeleri ve proje haberleri için {channel} Telegram kanalına katılın.",
-      "join": "Kanala katıl",
-      "copy": "Bağlantıyı kopyala",
-      "link": "Kanal bağlantısı"
     },
     "license": {
       "title": "Lisans",
@@ -661,11 +639,6 @@
       "paused": "Örnekleme duraklatıldı",
       "sensorReadings": "Anlık görüntüdeki sensör durumu",
       "row": "{name}: {value}"
-    },
-    "discord": {
-      "title": "Resmî Discord sunucusu",
-      "join": "Sunucuya katıl",
-      "link": "Discord davet bağlantısı"
     }
   },
   "sensors": {

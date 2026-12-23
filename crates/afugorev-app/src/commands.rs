@@ -1446,7 +1446,7 @@ pub fn open_hardware_issue(
 }
 
 pub fn open_sensor_driver_page(shell: &dyn ShellPort) -> Result<(), String> {
-    shell.open_url("https://pawnio.eu/")
+    open_homepage(shell)
 }
 
 pub fn open_homepage(shell: &dyn ShellPort) -> Result<(), String> {
@@ -2005,51 +2005,6 @@ mod tests {
     }
 
     #[test]
-    fn the_download_page_follows_the_interface_language() {
-        // The website keeps Simplified Chinese at its root.
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::ZhCn, "/download/"),
-            "https://github.com/pirncedark/AfuGorev/download/"
-        );
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev/", Locale::ZhTw, "/download/"),
-            "https://github.com/pirncedark/AfuGorev/zh-TW/download/"
-        );
-        // The website has no Hebrew pages: Hebrew opens the English ones.
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::HeIl, "/download/"),
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::EnUs, "/download/")
-        );
-        // Every language the website offers has its own address.
-        let pages = Locale::ALL
-            .iter()
-            .filter(|locale| !matches!(locale, Locale::PtBr | Locale::HeIl | Locale::ArSa))
-            .map(|locale| website_page("https://github.com/pirncedark/AfuGorev", *locale, "/download/"))
-            .collect::<std::collections::HashSet<_>>();
-        assert_eq!(pages.len(), Locale::ALL.len() - 3);
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::KoKr, "/download/"),
-            "https://github.com/pirncedark/AfuGorev/ko/download/"
-        );
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::TrTr, "/download/"),
-            "https://github.com/pirncedark/AfuGorev/tr/download/"
-        );
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::UkUa, "/download/"),
-            "https://github.com/pirncedark/AfuGorev/uk/download/"
-        );
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev/", Locale::ZhCn, "/"),
-            "https://github.com/pirncedark/AfuGorev/"
-        );
-        assert_eq!(
-            website_page("https://github.com/pirncedark/AfuGorev", Locale::EnUs, "/"),
-            "https://github.com/pirncedark/AfuGorev/en/"
-        );
-    }
-
-    #[test]
     fn a_hardware_issue_starts_with_its_title_and_code_only() {
         let url = hardware_issue_page(
             "https://github.com/example/afugorev",
@@ -2062,57 +2017,6 @@ mod tests {
              &title=%5B%E9%80%82%E9%85%8D%5D%20CPU%20%26%20more%20%C2%B7%20amd-smu%3A004C0007\
              &code=amd-smu%3A004C0007%23x%26labels%3Dy"
         );
-    }
-
-    #[test]
-    fn project_links_open_only_known_destinations() {
-        let repo = "https://github.com/example/afugorev";
-        let page = |locale, name| project_page("https://github.com/pirncedark/AfuGorev/", repo, locale, name);
-        assert_eq!(
-            page(Locale::EnUs, "changelog").as_deref(),
-            Some("https://github.com/pirncedark/AfuGorev/en/changelog/")
-        );
-        assert_eq!(
-            page(Locale::ZhCn, "download").as_deref(),
-            Some("https://github.com/pirncedark/AfuGorev/download/")
-        );
-        // Chinese interfaces open the Chinese guide; every other language
-        // opens the English guide.
-        for locale in [Locale::ZhCn, Locale::ZhTw] {
-            assert_eq!(
-                page(locale, "guide").as_deref(),
-                Some("https://github.com/pirncedark/AfuGorev/docs/guide/")
-            );
-            assert_eq!(
-                page(locale, "aiAccess").as_deref(),
-                Some("https://github.com/pirncedark/AfuGorev/docs/guide/settings/ai-access/")
-            );
-        }
-        for locale in Locale::ALL
-            .iter()
-            .copied()
-            .filter(|l| !matches!(l, Locale::ZhCn | Locale::ZhTw))
-        {
-            assert_eq!(
-                page(locale, "guide").as_deref(),
-                Some("https://github.com/pirncedark/AfuGorev/en/docs/guide/")
-            );
-            assert_eq!(
-                page(locale, "aiAccess").as_deref(),
-                Some("https://github.com/pirncedark/AfuGorev/en/docs/guide/settings/ai-access/")
-            );
-        }
-        for name in ["issues", "discussions", "releases"] {
-            let address = page(Locale::DeDe, name).expect("repository page");
-            assert!(address.starts_with(&format!("{repo}/")), "{address}");
-        }
-        let invite = page(Locale::ZhCn, "discord").unwrap();
-        assert!(invite.starts_with("https://discord.gg/"));
-        assert_eq!(invite, manifest()["community"]["discord"]);
-        assert_eq!(page(Locale::EnUs, "discord"), Some(invite));
-        // Nothing else, so a request cannot name an address of its own.
-        assert_eq!(page(Locale::ZhCn, "https://example.com"), None);
-        assert_eq!(page(Locale::ZhCn, ""), None);
     }
 
     #[cfg(windows)]

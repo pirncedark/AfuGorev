@@ -593,16 +593,9 @@
     "quit": "צא מ-AfuGörev",
     "support": "פרויקט ותמיכה",
     "links": {
-      "website": {
-        "title": "אתר AfuGörev",
-        "download": "הורדה",
-        "guide": "מדריך למשתמש",
-        "changelog": "יומן שינויים"
-      },
       "repository": {
         "title": "מאגר GitHub",
         "issues": "בעיות",
-        "discussions": "דיונים",
         "releases": "גרסאות"
       }
     },
@@ -610,21 +603,6 @@
       "title": "מדריך פתיחה",
       "desc": "מעבר חוזר על ההגדרות והעצות החיוניות.",
       "open": "פתח את המדריך"
-    },
-    "community": {
-      "title": "משוב וקהילה",
-      "groupTitle": "קבוצת QQ (בסינית)",
-      "desc": "הצטרפות לקבוצת QQ {group} לדיווח על בעיות, הצעת תכונות או שיתוף חוויות עם משתמשים אחרים (בסינית).",
-      "join": "הצטרף לקבוצת QQ",
-      "copy": "העתק את מספר הקבוצה",
-      "number": "מספר הקבוצה"
-    },
-    "channel": {
-      "title": "ערוץ Telegram",
-      "desc": "הצטרפות לערוץ Telegram {channel} לקבלת עדכוני גרסאות וחדשות הפרויקט.",
-      "join": "הצטרף לערוץ",
-      "copy": "העתק קישור",
-      "link": "הקישור לערוץ"
     },
     "license": {
       "title": "רישיון",
@@ -668,11 +646,6 @@
       "paused": "הדגימה מושהית",
       "sensorReadings": "מצב החיישנים בתמונת המצב",
       "row": "{name}: {value}"
-    },
-    "discord": {
-      "title": "שרת Discord הרשמי",
-      "join": "הצטרף לשרת",
-      "link": "קישור ההזמנה ל-Discord"
     }
   },
   "sensors": {

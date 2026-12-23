@@ -80,6 +80,20 @@ fn client(timeout: Duration) -> Result<reqwest::Client, Error> {
     // Feeds and installers are https; a redirect must not drop to plain http.
     Ok(reqwest::Client::builder()
         .https_only(true)
+        // GitHub serves release files from its own storage hosts; nothing else.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("redirect limit");
+            }
+            match attempt.url().host_str() {
+                Some(
+                    "github.com"
+                    | "release-assets.githubusercontent.com"
+                    | "objects.githubusercontent.com",
+                ) => attempt.follow(),
+                _ => attempt.error("unexpected download host"),
+            }
+        }))
         .timeout(timeout)
         .user_agent(concat!("AfuGorev/", env!("CARGO_PKG_VERSION")))
         .build()?)

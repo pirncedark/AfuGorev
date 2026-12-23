@@ -569,16 +569,9 @@
     "quit": "AfuGörev を終了",
     "support": "プロジェクトとサポート",
     "links": {
-      "website": {
-        "title": "AfuGörev ウェブサイト",
-        "download": "ダウンロード",
-        "guide": "使い方",
-        "changelog": "更新履歴"
-      },
       "repository": {
         "title": "GitHub リポジトリ",
         "issues": "問題を報告",
-        "discussions": "ディスカッション",
         "releases": "リリース"
       }
     },
@@ -586,21 +579,6 @@
       "title": "初回設定ガイド",
       "desc": "重要な設定とヒントをもう一度確認してください。",
       "open": "ガイドを開く"
-    },
-    "community": {
-      "title": "フィードバックとコミュニティ",
-      "groupTitle": "QQ グループ（中国語）",
-      "desc": "中国語の QQ グループ {group} に参加して、不具合の報告、機能の提案、利用者同士の交流ができます。",
-      "join": "QQ グループに参加",
-      "copy": "グループ番号をコピー",
-      "number": "グループ番号"
-    },
-    "channel": {
-      "title": "Telegram チャンネル",
-      "desc": "Telegram チャンネル {channel} に参加すると、新しいバージョンやプロジェクトの最新情報を受け取れます。",
-      "join": "チャンネルに参加",
-      "copy": "リンクをコピー",
-      "link": "チャンネルのリンク"
     },
     "license": {
       "title": "ライセンス",
@@ -644,11 +622,6 @@
       "paused": "サンプリングの一時停止",
       "sensorReadings": "スナップショット内のセンサー状態",
       "row": "{name}：{value}"
-    },
-    "discord": {
-      "title": "公式 Discord サーバー",
-      "join": "サーバーに参加",
-      "link": "Discord の招待リンク"
     }
   },
   "sensors": {

@@ -593,16 +593,9 @@
     "quit": "Salir de AfuGörev",
     "support": "Proyecto y soporte",
     "links": {
-      "website": {
-        "title": "Sitio web de AfuGörev",
-        "download": "Descargar",
-        "guide": "Guía de uso",
-        "changelog": "Cambios"
-      },
       "repository": {
         "title": "Repositorio de GitHub",
         "issues": "Incidencias",
-        "discussions": "Discusiones",
         "releases": "Versiones"
       }
     },
@@ -610,21 +603,6 @@
       "title": "Guía de bienvenida",
       "desc": "Revise nuevamente las configuraciones y consejos esenciales.",
       "open": "Abrir guía"
-    },
-    "community": {
-      "title": "Comentarios y comunidad",
-      "groupTitle": "Grupo de QQ (chino)",
-      "desc": "Únase al grupo de QQ {group} para comunicar problemas, proponer funciones o compartir experiencias con otros usuarios (en chino).",
-      "join": "Unirse al grupo de QQ",
-      "copy": "Copiar número de grupo",
-      "number": "número de grupo"
-    },
-    "channel": {
-      "title": "Canal de Telegram",
-      "desc": "Únase al canal de Telegram {channel} para recibir novedades de las versiones y del proyecto.",
-      "join": "Unirse al canal",
-      "copy": "Copiar enlace",
-      "link": "enlace del canal"
     },
     "license": {
       "title": "Licencia",
@@ -668,11 +646,6 @@
       "paused": "Muestreo en pausa",
       "sensorReadings": "Estado de los sensores en la instantánea",
       "row": "{name}: {value}"
-    },
-    "discord": {
-      "title": "Servidor oficial de Discord",
-      "join": "Unirse al servidor",
-      "link": "enlace de invitación a Discord"
     }
   },
   "sensors": {

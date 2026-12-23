@@ -100,13 +100,12 @@ pub fn open_latest_release() -> Result<(), String> {
     app_commands::open_latest_release(&HostShellPort(None), updater::REPO)
 }
 
-/// Opens the group invitation in the default browser, which hands it to QQ.
+/// Opens the project page.
 pub fn open_community() -> Result<(), String> {
     app_commands::open_community(&HostShellPort(None))
 }
 
-/// Opens the Telegram channel in the default browser, which offers to hand it
-/// to Telegram.
+/// Opens the project page.
 pub fn open_channel() -> Result<(), String> {
     app_commands::open_channel(&HostShellPort(None))
 }

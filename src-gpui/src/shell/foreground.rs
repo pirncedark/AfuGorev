@@ -53,11 +53,22 @@ pub(crate) fn ignored_pointer(message: u32) -> LRESULT {
     })
 }
 
+/// Whether `url` is this project's repository or a page in it.
+fn own_page(url: &str) -> bool {
+    url.strip_prefix(crate::updater::REPO)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '#', '?']))
+}
+
 /// Opens a web address in the default browser, from a command thread. The
 /// shell hands it to the browser directly: a new `explorer.exe` process
 /// would start first and pass it on to the running shell, a noticeable wait
 /// before the page appears.
 pub fn open_url(url: &str) -> Result<(), String> {
+    // The only web address this program opens is its own repository.
+    if !own_page(url) {
+        log::warn!("refused to open an address outside the project repository");
+        return Err("address refused".into());
+    }
     use windows::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     };
@@ -422,5 +433,25 @@ mod toggle_tests {
         // Another application was: AfuGorev comes forward instead.
         assert!(!active_before(main, taskbar, true, other));
         assert!(!active_before(main, other, false, main));
+    }
+}
+
+#[cfg(test)]
+mod own_page_tests {
+    #[test]
+    fn only_the_project_repository_opens() {
+        let repo = crate::updater::REPO;
+        for page in ["", "/issues", "/releases/tag/v1.0.0", "#readme"] {
+            assert!(super::own_page(&format!("{repo}{page}")), "{page}");
+        }
+        for url in [
+            "https://github.com/other/repo",
+            "https://example.com",
+            "file:///C:/Windows/notepad.exe",
+            "",
+        ] {
+            assert!(!super::own_page(url), "{url}");
+        }
+        assert!(!super::own_page(&format!("{repo}-fake")));
     }
 }

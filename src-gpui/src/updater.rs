@@ -448,7 +448,9 @@ impl ReleaseSource {
 }
 
 fn on_github(url: &Url) -> bool {
-    Url::parse(REPO).is_ok_and(|repo| repo.origin() == url.origin())
+    url.as_str()
+        .strip_prefix(REPO)
+        .is_some_and(|rest| rest.starts_with("/releases/download/"))
 }
 
 /// Updates come only from this project's own GitHub releases.

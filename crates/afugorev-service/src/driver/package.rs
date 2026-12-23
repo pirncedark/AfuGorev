@@ -7,9 +7,8 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::Path;
 use std::sync::OnceLock;
-use std::time::Duration;
 
-use super::{DOWNLOAD_FAILED, PACKAGE_INVALID, SIGNATURE_INVALID};
+use super::{PACKAGE_INVALID, SIGNATURE_INVALID};
 use crate::util::{Result, io, wide};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -22,7 +21,6 @@ use windows::core::PCWSTR;
 #[serde(deny_unknown_fields)]
 pub(super) struct Manifest {
     version: String,
-    url: String,
     size: u64,
     sha256: String,
 }
@@ -73,83 +71,9 @@ fn check_bytes(bytes: &[u8], expected: &Manifest) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn download(expected: &Manifest) -> Result<Vec<u8>> {
-    // Kernel driver downloads are switched off in this build.
-    if true {
-        return Err(PACKAGE_INVALID);
-    }
-    let client = reqwest::blocking::Client::builder()
-        .https_only(true)
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(120))
-        .redirect(reqwest::redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() >= 5 {
-                return attempt.error("redirect limit");
-            }
-            if attempt.url().scheme() == "https"
-                && matches!(
-                    attempt.url().host_str(),
-                    Some(
-                        "github.com"
-                            | "release-assets.githubusercontent.com"
-                            | "objects.githubusercontent.com"
-                    )
-                )
-            {
-                attempt.follow()
-            } else {
-                attempt.error("unexpected download host")
-            }
-        }))
-        .user_agent(concat!("AfuGorev/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|error| download_error("PawnIO HTTP client", &error))?;
-    let response = client
-        .get(&expected.url)
-        .send()
-        .and_then(|r| r.error_for_status())
-        .map_err(|error| download_error("PawnIO HTTP request", &error))?;
-    if response
-        .content_length()
-        .is_some_and(|size| size != expected.size)
-    {
-        afugorev_core::diagnostics::warn(
-            "PawnIO HTTP content length",
-            format!(
-                "version={}; expected={}; actual={:?}",
-                expected.version,
-                expected.size,
-                response.content_length()
-            ),
-        );
-        return Err(PACKAGE_INVALID);
-    }
-    let mut bytes = Vec::with_capacity(expected.size as usize);
-    response
-        .take(expected.size + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|error| {
-            afugorev_core::diagnostics::warn("PawnIO HTTP body", afugorev_core::diagnostics::io(&error));
-            DOWNLOAD_FAILED
-        })?;
-    check_bytes(&bytes, expected)?;
-    Ok(bytes)
-}
-
-fn download_error(stage: &'static str, error: &reqwest::Error) -> u32 {
-    afugorev_core::diagnostics::warn(
-        stage,
-        format!(
-            "status={:?}; timeout={}; connect={}; redirect={}; body={}; causes={}",
-            error.status().map(|s| s.as_u16()),
-            error.is_timeout(),
-            error.is_connect(),
-            error.is_redirect(),
-            error.is_body(),
-            afugorev_core::diagnostics::error_chain(error)
-        ),
-    );
-    DOWNLOAD_FAILED
+/// This build never downloads a kernel driver.
+pub(super) fn download(_expected: &Manifest) -> Result<Vec<u8>> {
+    Err(PACKAGE_INVALID)
 }
 
 /// Pin the verified executable against replacement until its process exits.
@@ -228,7 +152,6 @@ mod tests {
     fn accepts_the_pinned_sha256_for_unchanged_bytes() {
         let expected = Manifest {
             version: "test".into(),
-            url: "https://example.invalid/setup.exe".into(),
             size: 3,
             sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
         };
@@ -243,10 +166,7 @@ mod tests {
             assert!(check_bytes(&vec![0; expected.size as usize], expected).is_err());
             assert_eq!(expected.sha256.len(), 64);
             assert!(expected.size < 16 * 1024 * 1024);
-            assert_eq!(
-                reqwest::Url::parse(&expected.url).unwrap().host_str(),
-                Some("github.com")
-            );
+            assert!(download(expected).is_err());
         }
     }
 }
