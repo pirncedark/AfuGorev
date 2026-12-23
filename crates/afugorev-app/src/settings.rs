@@ -1461,7 +1461,7 @@ mod tests {
                 "seenVersion": "0.5.0", "closeToTray": true, "minimizedInterval": 5000,
                 "trayInterval": 30000, "hotkey": "Ctrl+Alt+Escape", "hotkeyEnabled": true,
                 "rules": [], "history": true, "kernelSensors": false, "updateCheck": true,
-                "updateChannel": "stable", "updateRoute": "auto",
+                "updateChannel": "stable", "updateRoute": "direct",
                 "updateProxy": crate::config::PROXY_PRESETS[0], "whatsNew": true,
             }))
             .unwrap(),

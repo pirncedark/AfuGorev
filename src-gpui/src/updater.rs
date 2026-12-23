@@ -1885,21 +1885,12 @@ mod tests {
     }
 
     #[test]
-    fn sources_follow_the_route() {
-        let proxy = "https://example.org/";
-        assert_eq!(
-            sources(UpdateRoute::Direct, proxy),
-            vec![ReleaseSource::GitHub]
-        );
-        assert_eq!(
-            sources(UpdateRoute::Proxy, proxy),
-            vec![ReleaseSource::Proxy(proxy.into())]
-        );
-        let auto = sources(UpdateRoute::Auto, PROXY_PRESETS[1]);
-        assert_eq!(auto[0], ReleaseSource::GitHub);
-        assert_eq!(auto[1], ReleaseSource::Official);
-        assert_eq!(auto[2], ReleaseSource::Proxy(PROXY_PRESETS[1].into()));
-        assert_eq!(auto.len(), 2 + PROXY_PRESETS.len());
+    fn every_route_uses_only_the_project_repository() {
+        for route in [UpdateRoute::Auto, UpdateRoute::Direct, UpdateRoute::Proxy] {
+            for proxy in [PROXY_PRESETS[0], "https://example.org/"] {
+                assert_eq!(sources(route, proxy), vec![ReleaseSource::GitHub]);
+            }
+        }
     }
 
     #[test]

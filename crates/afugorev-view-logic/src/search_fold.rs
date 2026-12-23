@@ -137,8 +137,8 @@ mod tests {
 
     #[test]
     fn a_query_finds_any_of_its_terms() {
-        let query = Query::parse(" Ar | claude ||");
-        assert_eq!(query.terms(), ["ar", "claude"]);
+        let query = Query::parse(" Go | claude ||");
+        assert_eq!(query.terms(), ["go", "claude"]);
         assert!(query.finds("AfuGorev.exe"));
         assert!(query.finds("CLAUDE.EXE"));
         assert!(!query.finds("code.exe"));

@@ -106,7 +106,7 @@ mod tests {
         // scripts/dev-data.mjs derives the same name to find a development profile.
         assert_eq!(
             one,
-            format!("{}.devbuild.2d4d646ed1c5", super::identifier())
+            format!("{}.devbuild.9ae90189ad64", super::identifier())
         );
         assert_ne!(
             one,
