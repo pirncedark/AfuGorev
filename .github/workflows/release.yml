@@ -45,11 +45,11 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "the installed app does not see itself as installed ($($p.ExitCode))" }
       - name: Privileged service and Task Manager replacement
         run: |
-          node scripts/privileged-smoke.mjs "$env:ProgramFiles\AfuGorev\afugorev.exe"
+          node scripts/privileged-smoke.mjs "$env:RUNNER_TEMPfugorev-smoke\afugorev.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Uninstall
         run: |
-          node scripts/uninstall-smoke.mjs "$env:ProgramFiles\AfuGorev"
+          node scripts/uninstall-smoke.mjs "$env:RUNNER_TEMPfugorev-smoke"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke report
         if: always()
